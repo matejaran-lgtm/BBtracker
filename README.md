@@ -1,4 +1,4 @@
-# basket-live
+# BBtracker
 
 Mobilna aplikacija za praćenje košarkaških rezultata uživo (MVP inspirisan Sofascore-om).
 
@@ -23,4 +23,5 @@ cd backend
 python3 -m venv .venv
 source .venv/bin/activate
 pip install fastapi uvicorn sqlalchemy psycopg2-binary
-uvicorn main:app --reload
+uvicorn main:app --reload```
+

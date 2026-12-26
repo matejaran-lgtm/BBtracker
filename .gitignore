@@ -1,0 +1,18 @@
+# Python / Backend
+backend/.venv/
+__pycache__/
+*.pyc
+*.db
+.env
+
+# Flutter / Mobile
+mobile/basket_app/.dart_tool/
+mobile/basket_app/build/
+mobile/basket_app/.packages
+mobile/basket_app/.flutter-plugins
+mobile/basket_app/.flutter-plugins-dependencies
+
+# Editor / OS
+.vscode/
+.idea/
+.DS_Store

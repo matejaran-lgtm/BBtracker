@@ -1,5 +1,5 @@
 from typing import Optional
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException, WebSocket, WebSocketDisconnect
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session, joinedload
 
@@ -9,6 +9,32 @@ from models import Match
 Base.metadata.create_all(bind=engine)
 
 app = FastAPI(title="BBtracker API")
+
+
+class ConnectionManager:
+    def __init__(self) -> None:
+        self.active_connections: list[WebSocket] = []
+
+    async def connect(self, websocket: WebSocket) -> None:
+        await websocket.accept()
+        self.active_connections.append(websocket)
+
+    def disconnect(self, websocket: WebSocket) -> None:
+        if websocket in self.active_connections:
+            self.active_connections.remove(websocket)
+
+    async def broadcast(self, payload: dict) -> None:
+        stale: list[WebSocket] = []
+        for connection in self.active_connections:
+            try:
+                await connection.send_json(payload)
+            except Exception:
+                stale.append(connection)
+        for connection in stale:
+            self.disconnect(connection)
+
+
+manager = ConnectionManager()
 
 
 class ScoreUpdate(BaseModel):
@@ -66,7 +92,7 @@ def get_match(match_id: int, db: Session = Depends(get_db)):
 
 
 @app.patch("/api/matches/{match_id}/score")
-def update_match_score(
+async def update_match_score(
     match_id: int,
     payload: ScoreUpdate,
     db: Session = Depends(get_db),
@@ -84,4 +110,17 @@ def update_match_score(
 
     db.commit()
     db.refresh(match)
-    return serialize_match(match)
+
+    data = serialize_match(match)
+    await manager.broadcast({"event": "match_updated", "match": data})
+    return data
+
+
+@app.websocket("/ws/matches")
+async def websocket_matches(websocket: WebSocket):
+    await manager.connect(websocket)
+    try:
+        while True:
+            await websocket.receive_text()
+    except WebSocketDisconnect:
+        manager.disconnect(websocket)
